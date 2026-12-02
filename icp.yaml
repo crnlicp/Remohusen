@@ -6,5 +6,3 @@ canisters:
 networks:
   - name: local
     mode: managed
-    gateway:
-      port: 8010

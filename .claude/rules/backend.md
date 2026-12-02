@@ -9,4 +9,4 @@ paths:
   commit `src/backend.did`, then rebuild the frontend (bindings come from it).
 - `deployed/backend.most` is the stable-type baseline; refresh it with `mops deployed backend`
   right after each successful deploy, and commit it.
-- Tests live in `test/` (`mops test documents` covers the documents logic).
+- Tests live in `test/` (one file per lib module; root `npm run test:backend:<name>`).

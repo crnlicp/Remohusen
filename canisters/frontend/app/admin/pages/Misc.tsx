@@ -2,7 +2,8 @@ import { useAdminLanguage } from "../language";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { Images, Mail, MailOpen, MessageSquare, Newspaper, PanelsTopLeft, Phone, Trash2, Wrench, House, MessageSquareQuote } from "lucide-react";
-import { backend, nsToDate, storedRef, unwrap, urlRef, type DashboardStats, type Message } from "../../lib/api";
+import { nsToDate, storedRef, unwrap, urlRef, type AdminView, type DashboardStats, type Message } from "../../lib/api";
+import { Principal } from "@icp-sdk/core/principal";
 import { forgetStoredImage } from "../../lib/images";
 import { useAdmin } from "../auth";
 import { collectImageRefs, collectUsedUrls } from "../imageUsage";
@@ -15,12 +16,12 @@ import { Spinner } from "../../components/Layout";
 
 export function DashboardPage() {
   const { t: adminText } = useAdminLanguage();
-  const { call, session } = useAdmin();
+  const { call } = useAdmin();
   const toast = useToast();
   const [stats, setStats] = useState<DashboardStats | null>(null);
 
   useEffect(() => {
-    call(async (t) => unwrap(await backend.adminDashboard(t))).then(setStats, toast.err);
+    call(async (api) => unwrap(await api.adminDashboard())).then(setStats, toast.err);
   }, [call, toast]);
 
   const tiles = stats
@@ -37,7 +38,7 @@ export function DashboardPage() {
 
   return (
     <>
-      <PageHeader title={adminText("Welcome back, {0}", { "0": session?.username ?? "" })} description={adminText("Overview of your website content.")} />
+      <PageHeader title={adminText("Welcome back")} description={adminText("Overview of your website content.")} />
       {!stats ? (
         <Spinner />
       ) : (
@@ -77,7 +78,7 @@ export function MessagesPage() {
   const [messages, setMessages] = useState<Message[] | null>(null);
   const [selected, setSelected] = useState<bigint | null>(null);
 
-  const load = async () => setMessages(await call(async (t) => unwrap(await backend.adminListMessages(t))));
+  const load = async () => setMessages(await call(async (api) => unwrap(await api.adminListMessages())));
   useEffect(() => {
     load().catch(toast.err);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -88,7 +89,7 @@ export function MessagesPage() {
 
   async function setRead(m: Message, read: boolean) {
     try {
-      await call(async (t) => unwrap(await backend.adminSetMessageRead(t, m.id, read)));
+      await call(async (api) => unwrap(await api.adminSetMessageRead(m.id, read)));
       setMessages((ms) => ms?.map((x) => (x.id === m.id ? { ...x, read } : x)) ?? null);
     } catch (e) {
       toast.err(e);
@@ -103,7 +104,7 @@ export function MessagesPage() {
   async function remove(m: Message) {
     if (!window.confirm(adminText("Delete this message?"))) return;
     try {
-      await call(async (t) => unwrap(await backend.adminDeleteMessage(t, m.id)));
+      await call(async (api) => unwrap(await api.adminDeleteMessage(m.id)));
       setMessages((ms) => ms?.filter((x) => x.id !== m.id) ?? null);
       setSelected(null);
       toast.ok(adminText("Message deleted"));
@@ -213,7 +214,7 @@ export function ImagesPage() {
       : adminText("Delete this image?");
     if (!window.confirm(msg)) return;
     try {
-      await call(async (t) => unwrap(await backend.adminDeleteImage(t, id)));
+      await call(async (api) => unwrap(await api.adminDeleteImage(id)));
       forgetStoredImage(id);
       await reload();
       toast.ok(adminText("Image deleted"));
@@ -307,24 +308,32 @@ export function ImagesPage() {
   );
 }
 
-/* ---------- Account ---------- */
+/* ---------- Admins ---------- */
 
-export function AccountPage() {
+export function AdminsPage() {
   const { language, t: adminText } = useAdminLanguage();
-  const fmtDateTime = new Intl.DateTimeFormat(language === "sv" ? "sv-SE" : "en-GB", { dateStyle: "medium", timeStyle: "short" });
-  const { call, session, logout } = useAdmin();
+  const fmtDate = new Intl.DateTimeFormat(language === "sv" ? "sv-SE" : "en-GB", { dateStyle: "medium" });
+  const { call, principal } = useAdmin();
   const toast = useToast();
-  const [form, setForm] = useState({ current: "", next: "", confirm: "" });
+  const [admins, setAdmins] = useState<AdminView[] | null>(null);
+  const [candidate, setCandidate] = useState("");
   const [busy, setBusy] = useState(false);
 
-  async function submit(e: React.FormEvent) {
+  const load = async () => setAdmins(await call(async (api) => unwrap(await api.listAdmins())));
+  useEffect(() => {
+    load().catch(toast.err);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function add(e: React.FormEvent) {
     e.preventDefault();
-    if (form.next !== form.confirm) return toast.err(new Error(adminText("The new passwords do not match")));
     setBusy(true);
     try {
-      await call(async (t) => unwrap(await backend.changePassword(t, form.current, form.next)));
-      toast.ok(adminText("Password changed. Please log in again."));
-      await logout();
+      const p = Principal.fromText(candidate.trim());
+      await call(async (api) => unwrap(await api.addAdmin(p)));
+      setCandidate("");
+      toast.ok(adminText("Admin added"));
+      await load();
     } catch (err) {
       toast.err(err);
     } finally {
@@ -332,17 +341,39 @@ export function AccountPage() {
     }
   }
 
+  async function remove(p: AdminView["principal"]) {
+    if (!confirm(adminText("Remove this admin?"))) return;
+    try {
+      await call(async (api) => unwrap(await api.removeAdmin(p)));
+      toast.ok(adminText("Admin removed"));
+      await load();
+    } catch (err) {
+      toast.err(err);
+    }
+  }
+
   return (
     <>
-      <PageHeader title={adminText("Account")} description={adminText("Signed in as {0} · session expires {1}", { "0": session?.username, "1": session ? fmtDateTime.format(session.expiresAt) : "" })} />
-      <Card title={adminText("Change password")} className="max-w-xl">
-        <form className="space-y-4" onSubmit={submit}>
-          <TextInput label={adminText("Current password")} type="password" value={form.current} onChange={(current) => setForm({ ...form, current })} />
-          <TextInput label={adminText("New password")} type="password" hint={adminText("At least 8 characters")} value={form.next} onChange={(next) => setForm({ ...form, next })} />
-          <TextInput label={adminText("Confirm new password")} type="password" value={form.confirm} onChange={(confirm) => setForm({ ...form, confirm })} />
-          <button className="btn btn-primary" disabled={busy || !form.current || !form.next}>
-            {busy ? adminText("Saving…") : adminText("Change password")}
-          </button>
+      <PageHeader title={adminText("Admins")} description={adminText("Admins sign in with Internet Identity. Signed in as {0}", { "0": principal ?? "" })} />
+      <Card title={adminText("Admins")} className="max-w-2xl">
+        {!admins ? <Spinner /> : (
+          <ul className="divide-y divide-white/10">
+            {admins.map((a) => (
+              <li key={a.principal.toText()} className="flex items-center justify-between gap-3 py-2.5">
+                <div className="min-w-0">
+                  <code className="block truncate text-xs text-slate-200">{a.principal.toText()}</code>
+                  <span className="text-xs text-slate-500">{adminText("Added {0}", { "0": fmtDate.format(nsToDate(a.addedAt)) })}{a.principal.toText() === principal ? ` · ${adminText("you")}` : ""}</span>
+                </div>
+                <button className="btn btn-secondary shrink-0" onClick={() => void remove(a.principal)} disabled={admins.length <= 1}>{adminText("Remove")}</button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+      <Card title={adminText("Add admin")} className="mt-6 max-w-2xl">
+        <form className="space-y-4" onSubmit={add}>
+          <TextInput label={adminText("Principal")} hint={adminText("The new admin signs in once at /admin and copies the principal shown on the Access denied page.")} value={candidate} onChange={setCandidate} />
+          <button className="btn btn-primary" disabled={busy || !candidate.trim()}>{busy ? adminText("Saving…") : adminText("Add admin")}</button>
         </form>
       </Card>
     </>

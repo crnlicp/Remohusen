@@ -2,16 +2,30 @@
   "name": "remohusen",
   "private": true,
   "scripts": {
+    "install:all": "npm --prefix canisters/frontend ci && cd canisters/backend && mops install",
     "check": "cd canisters/backend && mops check",
-    "test": "cd canisters/backend && mops test && cd ../.. && npm --prefix canisters/frontend test",
+    "typecheck": "npm --prefix canisters/frontend run typecheck",
     "build": "npm --prefix canisters/frontend run build",
     "dev": "npm --prefix canisters/frontend run dev",
-    "network:start": "icp network start local --background",
+
+    "test": "npm run test:all",
+    "test:all": "npm run check && npm run test:backend && npm run typecheck && npm run test:frontend && npm run test:e2e",
+    "test:backend": "cd canisters/backend && mops test",
+    "test:backend:validate": "cd canisters/backend && mops test validate",
+    "test:backend:auth": "cd canisters/backend && mops test auth",
+    "test:backend:messages": "cd canisters/backend && mops test messages",
+    "test:frontend": "npm --prefix canisters/frontend test",
+    "test:frontend:auth": "npm --prefix canisters/frontend test -- tests/admin-auth.test.ts",
+    "test:frontend:images": "npm --prefix canisters/frontend test -- tests/images.test.ts",
+    "test:e2e": "npm --prefix canisters/frontend run test:browser",
+
+    "network:start": "bash -c '. scripts/network-port.sh && start_local_network'",
     "network:start:fg": "icp network start local",
     "network:stop": "icp network stop local",
     "network:status": "icp network status local",
     "network:ping": "icp network ping local",
     "network:list": "icp network list",
-    "deploy:local":"icp deploy -e local --identity ${ICP_IDENTITY:-anonymous}"
+    "deploy:local": "scripts/deploy-local.sh",
+    "admin:add": "printf 'Principal to add as admin: ' && read p && [ -n \"$p\" ] && icp canister call backend addAdmin \"(principal \\\"$p\\\")\" -e local --identity \"${ICP_IDENTITY:-anonymous}\""
   }
 }

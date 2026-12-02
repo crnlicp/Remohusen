@@ -1,5 +1,6 @@
 import { safeGetCanisterEnv } from "@icp-sdk/core/agent/canister-env";
-import { createActor } from "../bindings/backend";
+import type { Identity } from "@icp-sdk/core/agent";
+import { createActor, type Backend } from "../bindings/backend";
 import type { ImageRef, L10n } from "../bindings/backend";
 
 export type * from "../bindings/backend";
@@ -17,6 +18,13 @@ if (!canisterEnv?.["PUBLIC_CANISTER_ID:backend"]) {
 export const backend = createActor(canisterEnv?.["PUBLIC_CANISTER_ID:backend"] ?? "", {
   agentOptions: { rootKey: canisterEnv?.IC_ROOT_KEY },
 });
+
+/** An actor that signs calls with the given (Internet Identity) identity. */
+export function createBackend(identity: Identity): Backend {
+  return createActor(canisterEnv?.["PUBLIC_CANISTER_ID:backend"] ?? "", {
+    agentOptions: { identity, rootKey: canisterEnv?.IC_ROOT_KEY },
+  });
+}
 
 type AnyResult<T> = { __kind__: "ok"; ok: T } | { __kind__: "err"; err: string };
 

@@ -1,7 +1,7 @@
 import { useAdminLanguage } from "../language";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { ArrowDown, ArrowUp, Check, Link2, Library, Plus, Search, Trash2, Upload } from "lucide-react";
-import { backend, storedRef, unwrap, urlRef, type ImageInfo, type ImageRef } from "../../lib/api";
+import { storedRef, unwrap, urlRef, type ImageInfo, type ImageRef } from "../../lib/api";
 import { ACCEPTED_MIME, uploadImage, useImageSrc, validateImageUrl } from "../../lib/images";
 import { SmartImage } from "../../components/SmartImage";
 import { useAdmin } from "../auth";
@@ -18,7 +18,7 @@ export function useImageLibrary() {
   const { call } = useAdmin();
   const [images, setImages] = useState<ImageInfo[] | null>(null);
   const reload = useCallback(async () => {
-    setImages(await call(async (t) => unwrap(await backend.adminListImages(t))));
+    setImages(await call(async (api) => unwrap(await api.adminListImages())));
   }, [call]);
   return { images, reload };
 }
@@ -150,7 +150,7 @@ export function ImagePicker({
     if (!file) return;
     setProgress(0);
     try {
-      const info = await call((t) => uploadImage(t, file, setProgress));
+      const info = await call((api) => uploadImage(api, file, setProgress));
       toast.ok(adminText("Uploaded {0}", { "0": info.name }));
       onPick(storedRef(info.id));
     } catch (e) {

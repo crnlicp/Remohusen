@@ -8,7 +8,7 @@ import Types "../types";
 import AuthLib "../lib/Auth";
 import ContentLib "../lib/Content";
 
-mixin (auth : Types.AuthState, content : Types.ContentState, imageState : Types.ImageState, seoState : Types.SeoState) {
+mixin (admins : Types.Admins, content : Types.ContentState, imageState : Types.ImageState, seoState : Types.SeoState) {
   // ---------- Public reads ----------
 
   public query func getSiteContent() : async Types.SiteContent {
@@ -39,8 +39,8 @@ mixin (auth : Types.AuthState, content : Types.ContentState, imageState : Types.
 
   // ---------- Admin ----------
 
-  public query func adminGetContent(token : Text) : async Result.Result<Types.AdminContent, Text> {
-    if (not auth.isAuthorized(token, Time.now())) { return #err(AuthLib.unauthorized) };
+  public shared query ({ caller }) func adminGetContent() : async Result.Result<Types.AdminContent, Text> {
+    if (not AuthLib.isAdmin(admins, caller)) { return #err(AuthLib.unauthorized) };
     #ok {
       settings = content.settings;
       seo = seoState.seo;
@@ -54,8 +54,8 @@ mixin (auth : Types.AuthState, content : Types.ContentState, imageState : Types.
     };
   };
 
-  public shared func adminSaveSettings(token : Text, settings : Types.Settings) : async Result.Result<(), Text> {
-    if (not auth.isAuthorized(token, Time.now())) { return #err(AuthLib.unauthorized) };
+  public shared ({ caller }) func adminSaveSettings(settings : Types.Settings) : async Result.Result<(), Text> {
+    if (not AuthLib.isAdmin(admins, caller)) { return #err(AuthLib.unauthorized) };
     switch (ContentLib.validateSettings(settings)) {
       case (?e) { return #err e };
       case null {};
@@ -64,8 +64,8 @@ mixin (auth : Types.AuthState, content : Types.ContentState, imageState : Types.
     #ok(());
   };
 
-  public shared func adminSaveSeo(token : Text, seo : Types.SeoSettings) : async Result.Result<(), Text> {
-    if (not auth.isAuthorized(token, Time.now())) { return #err(AuthLib.unauthorized) };
+  public shared ({ caller }) func adminSaveSeo(seo : Types.SeoSettings) : async Result.Result<(), Text> {
+    if (not AuthLib.isAdmin(admins, caller)) { return #err(AuthLib.unauthorized) };
     switch (ContentLib.validateSeo(seo)) {
       case (?e) { return #err e };
       case null {};
@@ -74,8 +74,8 @@ mixin (auth : Types.AuthState, content : Types.ContentState, imageState : Types.
     #ok(());
   };
 
-  public shared func adminSaveAbout(token : Text, about : Types.AboutPage) : async Result.Result<(), Text> {
-    if (not auth.isAuthorized(token, Time.now())) { return #err(AuthLib.unauthorized) };
+  public shared ({ caller }) func adminSaveAbout(about : Types.AboutPage) : async Result.Result<(), Text> {
+    if (not AuthLib.isAdmin(admins, caller)) { return #err(AuthLib.unauthorized) };
     switch (ContentLib.validateAbout(about, imageState.images)) {
       case (?e) { return #err e };
       case null {};
@@ -84,8 +84,8 @@ mixin (auth : Types.AuthState, content : Types.ContentState, imageState : Types.
     #ok(());
   };
 
-  public shared func adminSaveContact(token : Text, contact : Types.ContactInfo) : async Result.Result<(), Text> {
-    if (not auth.isAuthorized(token, Time.now())) { return #err(AuthLib.unauthorized) };
+  public shared ({ caller }) func adminSaveContact(contact : Types.ContactInfo) : async Result.Result<(), Text> {
+    if (not AuthLib.isAdmin(admins, caller)) { return #err(AuthLib.unauthorized) };
     switch (ContentLib.validateContact(contact, imageState.images)) {
       case (?e) { return #err e };
       case null {};
@@ -95,8 +95,8 @@ mixin (auth : Types.AuthState, content : Types.ContentState, imageState : Types.
   };
 
   /// Create (id = 0) or update a hero slide.
-  public shared func adminSaveSlide(token : Text, slide : Types.Slide) : async Result.Result<Nat, Text> {
-    if (not auth.isAuthorized(token, Time.now())) { return #err(AuthLib.unauthorized) };
+  public shared ({ caller }) func adminSaveSlide(slide : Types.Slide) : async Result.Result<Nat, Text> {
+    if (not AuthLib.isAdmin(admins, caller)) { return #err(AuthLib.unauthorized) };
     switch (ContentLib.validateSlide(slide, imageState.images)) {
       case (?e) { return #err e };
       case null {};
@@ -107,14 +107,14 @@ mixin (auth : Types.AuthState, content : Types.ContentState, imageState : Types.
     #ok id;
   };
 
-  public shared func adminDeleteSlide(token : Text, id : Nat) : async Result.Result<(), Text> {
-    if (not auth.isAuthorized(token, Time.now())) { return #err(AuthLib.unauthorized) };
+  public shared ({ caller }) func adminDeleteSlide(id : Nat) : async Result.Result<(), Text> {
+    if (not AuthLib.isAdmin(admins, caller)) { return #err(AuthLib.unauthorized) };
     content.slides.remove(id);
     #ok(());
   };
 
-  public shared func adminSaveService(token : Text, service : Types.Service) : async Result.Result<Nat, Text> {
-    if (not auth.isAuthorized(token, Time.now())) { return #err(AuthLib.unauthorized) };
+  public shared ({ caller }) func adminSaveService(service : Types.Service) : async Result.Result<Nat, Text> {
+    if (not AuthLib.isAdmin(admins, caller)) { return #err(AuthLib.unauthorized) };
     switch (ContentLib.validateService(service, imageState.images)) {
       case (?e) { return #err e };
       case null {};
@@ -125,14 +125,14 @@ mixin (auth : Types.AuthState, content : Types.ContentState, imageState : Types.
     #ok id;
   };
 
-  public shared func adminDeleteService(token : Text, id : Nat) : async Result.Result<(), Text> {
-    if (not auth.isAuthorized(token, Time.now())) { return #err(AuthLib.unauthorized) };
+  public shared ({ caller }) func adminDeleteService(id : Nat) : async Result.Result<(), Text> {
+    if (not AuthLib.isAdmin(admins, caller)) { return #err(AuthLib.unauthorized) };
     content.services.remove(id);
     #ok(());
   };
 
-  public shared func adminSaveProject(token : Text, project : Types.Project) : async Result.Result<Nat, Text> {
-    if (not auth.isAuthorized(token, Time.now())) { return #err(AuthLib.unauthorized) };
+  public shared ({ caller }) func adminSaveProject(project : Types.Project) : async Result.Result<Nat, Text> {
+    if (not AuthLib.isAdmin(admins, caller)) { return #err(AuthLib.unauthorized) };
     switch (ContentLib.validateProject(project, imageState.images)) {
       case (?e) { return #err e };
       case null {};
@@ -143,14 +143,14 @@ mixin (auth : Types.AuthState, content : Types.ContentState, imageState : Types.
     #ok id;
   };
 
-  public shared func adminDeleteProject(token : Text, id : Nat) : async Result.Result<(), Text> {
-    if (not auth.isAuthorized(token, Time.now())) { return #err(AuthLib.unauthorized) };
+  public shared ({ caller }) func adminDeleteProject(id : Nat) : async Result.Result<(), Text> {
+    if (not AuthLib.isAdmin(admins, caller)) { return #err(AuthLib.unauthorized) };
     content.projects.remove(id);
     #ok(());
   };
 
-  public shared func adminSaveTestimonial(token : Text, testimonial : Types.Testimonial) : async Result.Result<Nat, Text> {
-    if (not auth.isAuthorized(token, Time.now())) { return #err(AuthLib.unauthorized) };
+  public shared ({ caller }) func adminSaveTestimonial(testimonial : Types.Testimonial) : async Result.Result<Nat, Text> {
+    if (not AuthLib.isAdmin(admins, caller)) { return #err(AuthLib.unauthorized) };
     switch (ContentLib.validateTestimonial(testimonial, imageState.images)) {
       case (?e) { return #err e };
       case null {};
@@ -163,16 +163,16 @@ mixin (auth : Types.AuthState, content : Types.ContentState, imageState : Types.
     #ok id;
   };
 
-  public shared func adminDeleteTestimonial(token : Text, id : Nat) : async Result.Result<(), Text> {
-    if (not auth.isAuthorized(token, Time.now())) { return #err(AuthLib.unauthorized) };
+  public shared ({ caller }) func adminDeleteTestimonial(id : Nat) : async Result.Result<(), Text> {
+    if (not AuthLib.isAdmin(admins, caller)) { return #err(AuthLib.unauthorized) };
     content.testimonials.remove(id);
     #ok(());
   };
 
   /// Create (id = 0) or update a news post. Timestamps are managed by the canister.
-  public shared func adminSaveNews(token : Text, post : Types.NewsPost) : async Result.Result<Nat, Text> {
+  public shared ({ caller }) func adminSaveNews(post : Types.NewsPost) : async Result.Result<Nat, Text> {
     let now = Time.now();
-    if (not auth.isAuthorized(token, now)) { return #err(AuthLib.unauthorized) };
+    if (not AuthLib.isAdmin(admins, caller)) { return #err(AuthLib.unauthorized) };
     switch (ContentLib.validateNews(post, imageState.images)) {
       case (?e) { return #err e };
       case null {};
@@ -206,8 +206,8 @@ mixin (auth : Types.AuthState, content : Types.ContentState, imageState : Types.
     #ok(post.id);
   };
 
-  public shared func adminDeleteNews(token : Text, id : Nat) : async Result.Result<(), Text> {
-    if (not auth.isAuthorized(token, Time.now())) { return #err(AuthLib.unauthorized) };
+  public shared ({ caller }) func adminDeleteNews(id : Nat) : async Result.Result<(), Text> {
+    if (not AuthLib.isAdmin(admins, caller)) { return #err(AuthLib.unauthorized) };
     content.news.remove(id);
     #ok(());
   };

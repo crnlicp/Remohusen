@@ -1,6 +1,6 @@
 import { useAdminLanguage } from "../language";
 import { House, MessageSquareQuote } from "lucide-react";
-import { backend, emptyL10n, nsToDate, urlRef, type ImageRef, type NewsPost, type Project, type Service, type Slide, type Testimonial } from "../../lib/api";
+import { emptyL10n, nsToDate, urlRef, type ImageRef, type NewsPost, type Project, type Service, type Slide, type Testimonial } from "../../lib/api";
 import { ICONS, ServiceIcon } from "../../components/Icons";
 import { useAdmin } from "../auth";
 import { CollectionManager, OrderInput } from "../components/CollectionManager";
@@ -80,8 +80,8 @@ export function SlidesPage() {
           </div>
         </>
       )}
-      save={(t, s) => backend.adminSaveSlide(t, s)}
-      remove={(t, id) => backend.adminDeleteSlide(t, id)}
+      save={(api, s) => api.adminSaveSlide(s)}
+      remove={(api, id) => api.adminDeleteSlide(id)}
     />
   );
 }
@@ -117,8 +117,8 @@ export function ServicesPage() {
           </div>
         </>
       )}
-      save={(t, s) => backend.adminSaveService(t, s)}
-      remove={(t, id) => backend.adminDeleteService(t, id)}
+      save={(api, s) => api.adminSaveService(s)}
+      remove={(api, id) => api.adminDeleteService(id)}
     />
   );
 }
@@ -172,8 +172,8 @@ export function ProjectsPage() {
           </div>
         </>
       )}
-      save={(t, p) => backend.adminSaveProject(t, p)}
-      remove={(t, id) => backend.adminDeleteProject(t, id)}
+      save={(api, p) => api.adminSaveProject(p)}
+      remove={(api, id) => api.adminDeleteProject(id)}
     />
   );
 }
@@ -225,8 +225,8 @@ export function TestimonialsPage() {
           </div>
         </>
       )}
-      save={(tk, t) => backend.adminSaveTestimonial(tk, t)}
-      remove={(tk, id) => backend.adminDeleteTestimonial(tk, id)}
+      save={(api, t) => api.adminSaveTestimonial(t)}
+      remove={(api, id) => api.adminDeleteTestimonial(id)}
     />
   );
 }
@@ -269,8 +269,8 @@ export function NewsPage() {
           <Toggle label={adminText("Published")} checked={n.published} onChange={(published) => set({ ...n, published })} />
         </>
       )}
-      save={(t, n) => backend.adminSaveNews(t, n)}
-      remove={(t, id) => backend.adminDeleteNews(t, id)}
+      save={(api, n) => api.adminSaveNews(n)}
+      remove={(api, id) => api.adminDeleteNews(id)}
     />
   );
 }

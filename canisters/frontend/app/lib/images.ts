@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { backend, unwrap, type ImageInfo, type ImageRef } from "./api";
+import { backend, unwrap, type Backend, type ImageInfo, type ImageRef } from "./api";
 
 const cache = new Map<string, Promise<string>>();
 
@@ -95,20 +95,20 @@ export async function prepareImage(file: File): Promise<{ data: Uint8Array; mime
 }
 
 export async function uploadImage(
-  token: string,
+  api: Backend,
   file: File,
   onProgress?: (fraction: number) => void,
 ): Promise<ImageInfo> {
   const { data, mime, name } = await prepareImage(file);
   if (data.byteLength > MAX_IMAGE_BYTES) throw new Error("Image is larger than 10 MB.");
-  const uploadId = unwrap(await backend.adminBeginUpload(token, name.slice(0, 200), mime, BigInt(data.byteLength)));
+  const uploadId = unwrap(await api.adminBeginUpload(name.slice(0, 200), mime, BigInt(data.byteLength)));
   const total = Math.max(1, Math.ceil(data.byteLength / CHUNK_SIZE));
   for (let i = 0; i < total; i++) {
     const slice = data.subarray(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE);
-    unwrap(await backend.adminUploadChunk(token, uploadId, BigInt(i), slice));
+    unwrap(await api.adminUploadChunk(uploadId, BigInt(i), slice));
     onProgress?.((i + 1) / total);
   }
-  return unwrap(await backend.adminFinishUpload(token, uploadId));
+  return unwrap(await api.adminFinishUpload(uploadId));
 }
 
 /** Mirrors the canister's URL validation so admins get instant feedback. */

@@ -4,8 +4,8 @@
 
 Website and admin panel for Remohusen, a Swedish construction/renovation company.
 Public site (sv/en) plus a lazy-loaded admin CMS: slides, news, about page, images,
-contact messages, editors, and business documents (quotes/invoices/credit notes with
-on-demand PDF, sharing links, and an accounting-preparation export).
+contact messages, editors and admins. Admins sign in with Internet Identity.
+Accounting/invoicing is a separate app (docs/accounting-module-plan.md), not part of this site.
 
 ## Layout: flat (one backend, one frontend)
 
@@ -18,18 +18,22 @@ on-demand PDF, sharing links, and an accounting-preparation export).
 ## Root commands
 
 - `npm run check`: `mops check` in the backend
-- `npm test`: mops tests + frontend vitest
+- `npm test` (= `npm run test:all`): mops check, all mops tests, typecheck, vitest, Playwright;
+  `test:backend:*` / `test:frontend:*` run one area
 - `npm run build`: frontend typecheck + build
 - `npm run dev`: Vite dev server (needs the backend deployed locally)
-- `npm run deploy:local`: `icp deploy -e local` as `anonymous` (or `$ICP_IDENTITY`)
+- `npm run deploy:local`: `scripts/deploy-local.sh` starts the network on the first free port
+  from 8000, deploys as `anonymous` (or `$ICP_IDENTITY`), writes `docs/local-urls.md`
 
-Local URL: http://frontend.local.localhost:8010/ (admin at `/admin`).
+Local URL: http://frontend.local.localhost:<port>/ (admin at `/admin`); the port is in
+`docs/local-urls.md`. No fixed `gateway.port` in `icp.yaml`.
 
 ## Boundaries
 
-- The admin account is created by a controller with
-  `icp canister call backend bootstrapAdmin '("admin", "<password>")'`; reset with
-  `resetAdminCredentials`. The frontend shows this command, so keep the method names stable.
+- Admins are Internet Identity principals; every admin method checks `caller`, never a
+  token argument. A controller adds the first admin with
+  `icp canister call backend addAdmin '(principal "<p>")'` (`FIRST_ADMIN=<p> npm run deploy:local`,
+  `npm run admin:add`). The Access denied page shows this command, so keep `addAdmin` stable.
 - Production domain is `remohusen.se`: `SITE_URL` in `canisters/frontend/.env.production`
   and `canisters/frontend/public/.well-known/ic-domains` must stay in sync.
 - No mainnet canister IDs exist yet (`.icp/data` is empty).

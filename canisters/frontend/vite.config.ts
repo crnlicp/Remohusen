@@ -8,7 +8,7 @@ import { seoFiles } from "./scripts/seo-plugin.ts";
 export default defineConfig(({ command, mode }) => {
   const environment = process.env.ICP_ENVIRONMENT || "local";
   // Public address of the site, used for sitemap.xml, robots.txt and default meta tags.
-  const siteUrl = process.env.SITE_URL || loadEnv(mode, process.cwd(), "").SITE_URL || "http://frontend.local.localhost:8010";
+  const siteUrl = process.env.SITE_URL || loadEnv(mode, process.cwd(), "").SITE_URL || "http://frontend.local.localhost:8000";
   const plugins = [
     react(),
     tailwindcss(),

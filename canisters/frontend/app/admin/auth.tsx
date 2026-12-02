@@ -1,106 +1,99 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ApiError, backend, nsToDate, unwrap, type AdminContent } from "../lib/api";
+import { AuthClient } from "@icp-sdk/auth/client";
+import type { Backend } from "../bindings/backend";
+import { ApiError, createBackend, unwrap, type AdminContent } from "../lib/api";
 
-const TOKEN_KEY = "remohusen.admin.token";
+// Mainnet Internet Identity (https://id.ai); the local network trusts its delegations too.
+const authClient = new AuthClient();
 
-interface Session {
-  token: string;
-  username: string;
-  expiresAt: Date;
-}
+export type AdminStatus = "checking" | "signed-out" | "denied" | "admin";
 
 interface AdminState {
-  session: Session | null;
-  checking: boolean;
-  login: (username: string, password: string) => Promise<void>;
+  status: AdminStatus;
+  /** The signed-in principal (also shown when access is denied, to hand to a controller). */
+  principal: string | null;
+  signIn: () => Promise<void>;
   logout: () => Promise<void>;
-  /** Runs an authenticated call; logs out automatically if the canister reports an invalid session. */
-  call: <T>(fn: (token: string) => Promise<T>) => Promise<T>;
+  /** Runs a call as the signed-in admin; signs out locally if the canister rejects the caller. */
+  call: <T>(fn: (api: Backend) => Promise<T>) => Promise<T>;
   content: AdminContent | null;
   reloadContent: () => Promise<void>;
 }
 
+/** Who is signed in, and an actor bound to them only when the canister confirms they are an admin. */
+export async function resolveAdmin(): Promise<{ status: Exclude<AdminStatus, "checking">; principal: string | null; api: Backend | null }> {
+  if (!authClient.isAuthenticated()) return { status: "signed-out", principal: null, api: null };
+  const api = createBackend(await authClient.getIdentity());
+  const me = await api.whoami();
+  return { status: me.isAdmin ? "admin" : "denied", principal: me.principal.toText(), api: me.isAdmin ? api : null };
+}
+
 const AdminContext = createContext<AdminState | null>(null);
 
-const isAuthError = (e: unknown) => e instanceof ApiError && /unauthori[sz]ed|log in/i.test(e.message);
+const isAuthError = (e: unknown) => e instanceof ApiError && /unauthori[sz]ed/i.test(e.message);
 
 export function AdminProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null);
-  const [checking, setChecking] = useState(true);
+  const [status, setStatus] = useState<AdminStatus>("checking");
+  const [principal, setPrincipal] = useState<string | null>(null);
   const [content, setContent] = useState<AdminContent | null>(null);
-  const sessionRef = useRef<Session | null>(null);
-  sessionRef.current = session;
+  const apiRef = useRef<Backend | null>(null);
 
-  const clear = useCallback(() => {
-    sessionStorage.removeItem(TOKEN_KEY);
-    setSession(null);
-    setContent(null);
-  }, []);
-
-  const restore = useCallback(async (token: string) => {
-    const info = await backend.sessionInfo(token);
-    if (!info) throw new ApiError("Session expired");
-    setSession({ token, username: info.username, expiresAt: nsToDate(info.expiresAt) });
-  }, []);
-
-  useEffect(() => {
-    const token = sessionStorage.getItem(TOKEN_KEY);
-    if (!token) {
-      setChecking(false);
-      return;
+  const refresh = useCallback(async () => {
+    try {
+      const next = await resolveAdmin();
+      apiRef.current = next.api;
+      setPrincipal(next.principal);
+      if (next.status !== "admin") setContent(null);
+      setStatus(next.status);
+    } catch (e) {
+      console.error("Sign-in check failed:", e);
+      apiRef.current = null;
+      setStatus("signed-out");
     }
-    restore(token)
-      .catch(clear)
-      .finally(() => setChecking(false));
-  }, [restore, clear]);
+  }, []);
 
   useEffect(() => {
-    if (!session) return;
-    const ms = session.expiresAt.getTime() - Date.now();
-    const id = window.setTimeout(clear, Math.max(0, Math.min(ms, 2 ** 31 - 1)));
-    return () => window.clearTimeout(id);
-  }, [session, clear]);
+    void refresh();
+    // Fires on sign-in/out and session expiry, also from other tabs.
+    const unsubscribe = authClient.subscribe(() => void refresh());
+    return () => unsubscribe();
+  }, [refresh]);
 
-  const login = useCallback(
-    async (username: string, password: string) => {
-      const token = unwrap(await backend.login(username, password));
-      sessionStorage.setItem(TOKEN_KEY, token);
-      await restore(token);
-    },
-    [restore],
-  );
+  const signIn = useCallback(async () => {
+    await authClient.signIn();
+    await refresh();
+  }, [refresh]);
 
   const logout = useCallback(async () => {
-    const token = sessionRef.current?.token;
-    clear();
-    if (token) await backend.logout(token).catch(() => {});
-  }, [clear]);
+    await authClient.signOut();
+    await refresh();
+  }, [refresh]);
 
   const call = useCallback(
-    async <T,>(fn: (token: string) => Promise<T>): Promise<T> => {
-      const token = sessionRef.current?.token;
-      if (!token) throw new ApiError("Unauthorized: please log in again");
+    async <T,>(fn: (api: Backend) => Promise<T>): Promise<T> => {
+      const api = apiRef.current;
+      if (!api) throw new ApiError("Unauthorized: sign in with an admin Internet Identity");
       try {
-        return await fn(token);
+        return await fn(api);
       } catch (e) {
-        if (isAuthError(e)) clear();
+        if (isAuthError(e)) void refresh();
         throw e;
       }
     },
-    [clear],
+    [refresh],
   );
 
   const reloadContent = useCallback(async () => {
-    setContent(await call(async (token) => unwrap(await backend.adminGetContent(token))));
+    setContent(await call(async (api) => unwrap(await api.adminGetContent())));
   }, [call]);
 
   useEffect(() => {
-    if (session) void reloadContent().catch(console.error);
-  }, [session, reloadContent]);
+    if (status === "admin") void reloadContent().catch(console.error);
+  }, [status, reloadContent]);
 
   const value = useMemo<AdminState>(
-    () => ({ session, checking, login, logout, call, content, reloadContent }),
-    [session, checking, login, logout, call, content, reloadContent],
+    () => ({ status, principal, signIn, logout, call, content, reloadContent }),
+    [status, principal, signIn, logout, call, content, reloadContent],
   );
 
   return <AdminContext.Provider value={value}>{children}</AdminContext.Provider>;

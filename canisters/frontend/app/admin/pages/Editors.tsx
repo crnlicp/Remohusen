@@ -1,7 +1,7 @@
 import { useAdminLanguage } from "../language";
 import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
-import { backend, emptyL10n, unwrap, urlRef, type AboutPage, type ContactInfo, type PageMeta, type SeoSettings, type Settings, type TeamMember } from "../../lib/api";
+import { emptyL10n, unwrap, urlRef, type AboutPage, type Backend, type ContactInfo, type PageMeta, type SeoSettings, type Settings, type TeamMember } from "../../lib/api";
 import { useAdmin } from "../auth";
 import { ImageInput } from "../components/ImageInput";
 import { Card, Field, L10nInput, PageHeader, SaveBar, TextInput, Toggle, useToast } from "../components/ui";
@@ -11,7 +11,7 @@ import { Spinner } from "../../components/Layout";
 type Res = { __kind__: "ok"; ok: null } | { __kind__: "err"; err: string };
 
 /** Local draft of a single document with save + dirty tracking. */
-function useDraft<T>(source: T | undefined, save: (token: string, value: T) => Promise<Res>, label: string) {
+function useDraft<T>(source: T | undefined, save: (api: Backend, value: T) => Promise<Res>, label: string) {
   const { t: adminText } = useAdminLanguage();
   const { call, reloadContent } = useAdmin();
   const toast = useToast();
@@ -32,7 +32,7 @@ function useDraft<T>(source: T | undefined, save: (token: string, value: T) => P
     if (!draft) return;
     setBusy(true);
     try {
-      await call(async (t) => unwrap(await save(t, draft)));
+      await call(async (api) => unwrap(await save(api, draft)));
       setDirty(false);
       await reloadContent();
       toast.ok(adminText("{0} saved", { "0": label }));
@@ -98,7 +98,7 @@ function ListEditor<T>({
 export function AboutEditorPage() {
   const { t: adminText } = useAdminLanguage();
   const { content } = useAdmin();
-  const { draft: a, update, onSave, busy, dirty } = useDraft<AboutPage>(content?.about, (t, v) => backend.adminSaveAbout(t, v), adminText("About page"));
+  const { draft: a, update, onSave, busy, dirty } = useDraft<AboutPage>(content?.about, (api, v) => api.adminSaveAbout(v), adminText("About page"));
   if (!a) return <Spinner />;
   return (
     <>
@@ -173,7 +173,7 @@ export function AboutEditorPage() {
 export function ContactEditorPage() {
   const { t: adminText } = useAdminLanguage();
   const { content } = useAdmin();
-  const { draft: c, update, onSave, busy, dirty } = useDraft<ContactInfo>(content?.contact, (t, v) => backend.adminSaveContact(t, v), adminText("Contact page"));
+  const { draft: c, update, onSave, busy, dirty } = useDraft<ContactInfo>(content?.contact, (api, v) => api.adminSaveContact(v), adminText("Contact page"));
   if (!c) return <Spinner />;
   return (
     <>
@@ -290,8 +290,8 @@ function SeoPageEditor({
 export function SettingsEditorPage() {
   const { t: adminText } = useAdminLanguage();
   const { content } = useAdmin();
-  const general = useDraft<Settings>(content?.settings, (t, v) => backend.adminSaveSettings(t, v), adminText("Settings"));
-  const seoDraft = useDraft<SeoSettings>(content?.seo, (t, v) => backend.adminSaveSeo(t, v), adminText("SEO settings"));
+  const general = useDraft<Settings>(content?.settings, (api, v) => api.adminSaveSettings(v), adminText("Settings"));
+  const seoDraft = useDraft<SeoSettings>(content?.seo, (api, v) => api.adminSaveSeo(v), adminText("SEO settings"));
   const s = general.draft;
   const seo = seoDraft.draft;
   if (!s || !seo) return <Spinner />;

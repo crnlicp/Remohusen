@@ -2,7 +2,7 @@ import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./tests/e2e",
-  outputDir: process.env.DOCUMENT_BROWSER_OUTPUT ?? "node_modules/.cache/document-browser-tests",
+  outputDir: "node_modules/.cache/playwright-results",
   workers: 1,
   timeout: 90000,
   use: {

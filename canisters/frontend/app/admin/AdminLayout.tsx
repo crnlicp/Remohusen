@@ -1,13 +1,12 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation } from "react-router";
 import {
   ExternalLink,
   House,
   Images,
   Info,
-  KeyRound,
+  Fingerprint,
   LayoutDashboard,
-  Lock,
   LogOut,
   Mail,
   Menu,
@@ -17,8 +16,8 @@ import {
   PanelsTopLeft,
   Settings,
   Wrench,
+  Users,
   X,
-  FileText,
 } from "lucide-react";
 import { backend } from "../lib/api";
 import { Logo, LogoMark } from "../components/Logo";
@@ -29,7 +28,6 @@ import { AdminLanguageProvider, AdminLanguageToggle, useAdminLanguage } from "./
 
 const nav = [
   { group: "Overview", items: [{ to: "/admin", label: "Dashboard", Icon: LayoutDashboard, end: true }, { to: "/admin/messages", label: "Inbox", Icon: MessageSquare }] },
-  { group: "Business", items: [{ to: "/admin/documents", label: "Documents", Icon: FileText }] },
   {
     group: "Home page",
     items: [
@@ -52,30 +50,41 @@ const nav = [
     items: [
       { to: "/admin/images", label: "Image library", Icon: Images },
       { to: "/admin/settings", label: "Site settings", Icon: Settings },
-      { to: "/admin/account", label: "Account", Icon: KeyRound },
+      { to: "/admin/admins", label: "Admins", Icon: Users },
     ],
   },
 ];
 
+function SignInCard({ children }: { children: ReactNode }) {
+  const { t: adminText } = useAdminLanguage();
+  return (
+    <div className="flex min-h-screen items-center justify-center p-6">
+      <Backdrop />
+      <div className="glass w-full max-w-sm rounded-3xl p-8">
+        <div className="mb-5 flex justify-end"><AdminLanguageToggle /></div>
+        <div className="mb-8 flex flex-col items-center text-center">
+          <LogoMark className="h-16 w-16" />
+          <h1 className="mt-4 text-2xl font-extrabold text-white">{adminText("Remohusen Admin")}</h1>
+          <p className="mt-1 text-sm text-slate-400">{adminText("Sign in to manage the website")}</p>
+        </div>
+        {children}
+        <Link to="/" className="mt-6 block text-center text-xs text-slate-500 hover:text-slate-300">{adminText("← Back to website")}</Link>
+      </div>
+    </div>
+  );
+}
+
 function LoginScreen() {
   const { t: adminText } = useAdminLanguage();
-  const { login } = useAdmin();
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
+  const { signIn } = useAdmin();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [configured, setConfigured] = useState<boolean | null>(null);
 
-  useEffect(() => {
-    backend.isAdminConfigured().then(setConfigured, () => setConfigured(null));
-  }, []);
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
+  async function submit() {
     setBusy(true);
     setError(null);
     try {
-      await login(username.trim(), password);
+      await signIn();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -84,48 +93,50 @@ function LoginScreen() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-6">
-      <Backdrop />
-      <form onSubmit={submit} className="glass w-full max-w-sm rounded-3xl p-8">
-        <div className="mb-5 flex justify-end"><AdminLanguageToggle /></div>
-        <div className="mb-8 flex flex-col items-center text-center">
-          <LogoMark className="h-16 w-16" />
-          <h1 className="mt-4 text-2xl font-extrabold text-white">{adminText("Remohusen Admin")}</h1>
-          <p className="mt-1 text-sm text-slate-400">{adminText("Sign in to manage the website")}</p>
-        </div>
-        {configured === false && (
-          <div className="mb-5 rounded-xl border border-brand-400/30 bg-brand-400/10 p-3 text-xs text-brand-200">{adminText("No admin account exists yet. A canister controller must create one with")}<code className="mt-1 block rounded bg-black/30 p-1.5 text-[11px]">icp canister call backend bootstrapAdmin '("admin", "password")'</code>
-          </div>
-        )}
-        <div className="space-y-4">
-          <div>
-            <label className="label" htmlFor="u">{adminText("Username")}</label>
-            <input id="u" className="input" placeholder={adminText("Username")} autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} required autoFocus />
-          </div>
-          <div>
-            <label className="label" htmlFor="p">{adminText("Password")}</label>
-            <input id="p" className="input" type="password" placeholder={adminText("Password")} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-          </div>
-          {error && <p className="rounded-lg bg-red-500/15 p-2.5 text-sm text-red-200">{adminText(error)}</p>}
-          <button className="btn btn-primary w-full py-3" disabled={busy}>
-            <Lock className="h-4 w-4" /> {busy ? adminText("Signing in…") : adminText("Sign in")}
-          </button>
-        </div>
-        <Link to="/" className="mt-6 block text-center text-xs text-slate-500 hover:text-slate-300">{adminText("← Back to website")}</Link>
-      </form>
-    </div>
+    <SignInCard>
+      {error && <p className="mb-4 rounded-lg bg-red-500/15 p-2.5 text-sm text-red-200">{adminText(error)}</p>}
+      <button type="button" className="btn btn-primary w-full py-3" disabled={busy} onClick={() => void submit()}>
+        <Fingerprint className="h-4 w-4" /> {busy ? adminText("Signing in…") : adminText("Sign in with Internet Identity")}
+      </button>
+    </SignInCard>
+  );
+}
+
+function AccessDenied() {
+  const { t: adminText } = useAdminLanguage();
+  const { principal, logout } = useAdmin();
+  const [configured, setConfigured] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    backend.isAdminConfigured().then(setConfigured, () => setConfigured(null));
+  }, []);
+
+  return (
+    <SignInCard>
+      <div className="space-y-3 text-sm text-slate-300">
+        <p className="font-semibold text-white">{adminText("Access denied")}</p>
+        <p>{adminText(configured === false
+          ? "No admin exists yet. A canister controller adds the first admin with:"
+          : "This Internet Identity is not an admin. Ask an admin to add it under Admins, or a canister controller to run:")}</p>
+        <code className="block break-all rounded bg-black/30 p-2 text-[11px]">icp canister call backend addAdmin '(principal "{principal}")'</code>
+        <button type="button" className="btn btn-secondary w-full" onClick={() => void logout()}>
+          <LogOut className="h-4 w-4" /> {adminText("Sign out")}
+        </button>
+      </div>
+    </SignInCard>
   );
 }
 
 function Shell() {
   const { t: adminText } = useAdminLanguage();
-  const { session, checking, logout } = useAdmin();
+  const { status, principal, logout } = useAdmin();
   const [open, setOpen] = useState(false);
   const location = useLocation();
   useEffect(() => setOpen(false), [location.pathname]);
 
-  if (checking) return <Spinner label={adminText("Checking session…")} />;
-  if (!session) return <LoginScreen />;
+  if (status === "checking") return <Spinner label={adminText("Checking session…")} />;
+  if (status === "signed-out") return <LoginScreen />;
+  if (status === "denied") return <AccessDenied />;
 
   const sidebar = (
     <nav className="flex h-full flex-col">
@@ -158,7 +169,7 @@ function Shell() {
         <a href="/" target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-slate-300 hover:bg-white/5 hover:text-white">
           <ExternalLink className="h-4 w-4" />{adminText("View website")}</a>
         <button onClick={() => void logout()} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-slate-300 hover:bg-red-500/10 hover:text-red-200">
-          <LogOut className="h-4 w-4" />{" "}{adminText("Sign out (")}{session.username})
+          <LogOut className="h-4 w-4" /> <span className="truncate" title={principal ?? ""}>{adminText("Sign out")} ({principal?.slice(0, 5)}…)</span>
         </button>
       </div>
     </nav>

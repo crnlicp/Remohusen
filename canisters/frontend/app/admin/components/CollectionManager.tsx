@@ -1,7 +1,7 @@
 import { useAdminLanguage } from "../language";
 import { useState, type ReactNode } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import { unwrap } from "../../lib/api";
+import { unwrap, type Backend } from "../../lib/api";
 import { useAdmin } from "../auth";
 import { PageHeader, useToast } from "./ui";
 import { CollectionDrawer, CollectionRow, type CollectionSummary } from "./CollectionLayout";
@@ -18,8 +18,8 @@ interface Props<T extends { id: bigint }> {
   create: () => T;
   summary: (item: T) => Summary;
   editor: (value: T, onChange: (v: T) => void) => ReactNode;
-  save: (token: string, item: T) => Promise<Res<bigint>>;
-  remove: (token: string, id: bigint) => Promise<Res<null>>;
+  save: (api: Backend, item: T) => Promise<Res<bigint>>;
+  remove: (api: Backend, id: bigint) => Promise<Res<null>>;
 }
 
 export function CollectionManager<T extends { id: bigint }>({ title, description, itemName, items, create, summary, editor, save, remove }: Props<T>) {
@@ -33,7 +33,7 @@ export function CollectionManager<T extends { id: bigint }>({ title, description
     if (!editing) return;
     setBusy(true);
     try {
-      await call(async (t) => unwrap(await save(t, editing)));
+      await call(async (api) => unwrap(await save(api, editing)));
       await reloadContent();
       toast.ok(adminText("{0} saved", { "0": itemName }));
       setEditing(null);
@@ -47,7 +47,7 @@ export function CollectionManager<T extends { id: bigint }>({ title, description
   async function onDelete(item: T) {
     if (!window.confirm(adminText("Delete this {0}? This cannot be undone.", { "0": itemName.toLowerCase() }))) return;
     try {
-      await call(async (t) => unwrap(await remove(t, item.id)));
+      await call(async (api) => unwrap(await remove(api, item.id)));
       await reloadContent();
       toast.ok(adminText("{0} deleted", { "0": itemName }));
     } catch (e) {

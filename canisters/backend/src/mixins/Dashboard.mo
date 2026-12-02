@@ -7,13 +7,13 @@ import AuthLib "../lib/Auth";
 import MessagesLib "../lib/Messages";
 
 mixin (
-  auth : Types.AuthState,
+  admins : Types.Admins,
   content : Types.ContentState,
   imageState : Types.ImageState,
   messageState : Types.MessageState,
 ) {
-  public query func adminDashboard(token : Text) : async Result.Result<Types.DashboardStats, Text> {
-    if (not auth.isAuthorized(token, Time.now())) { return #err(AuthLib.unauthorized) };
+  public shared query ({ caller }) func adminDashboard() : async Result.Result<Types.DashboardStats, Text> {
+    if (not AuthLib.isAdmin(admins, caller)) { return #err(AuthLib.unauthorized) };
     #ok {
       slides = content.slides.size();
       services = content.services.size();

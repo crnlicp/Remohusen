@@ -5,12 +5,10 @@ paths:
 
 # Frontend
 
-- Unit tests: `tests/*.test.ts(x)` (vitest). Browser tests: `tests/e2e/` (Playwright, `npm run test:browser`).
-- Live integration and browser tests run only against a fresh, isolated local canister with
-  the anonymous principal as controller (`DOCUMENT_TEST_CANISTER` + `DOCUMENT_TEST_WASM=../backend/.mops/.build/backend.wasm`,
-  or `DOCUMENT_BROWSER_CANISTER`). Never point them at a real/company canister; delete only
-  the test canisters you created.
-- The accounting export is "preparation only / not filed". Keep that labelling, and never
-  present field codes as validated official declaration forms.
+- Unit tests: `tests/*.test.ts(x)` (vitest; mock `app/lib/api`, which builds an actor on import).
+  Browser tests: `tests/e2e/` (Playwright), run only with `E2E_LOCAL=1` against the locally
+  deployed site; never against mainnet.
+- Admin calls go through `useAdmin().call((api) => api.adminX(...))`: `api` is the actor bound
+  to the signed-in Internet Identity. Never pass the principal or a token as an argument.
 - `scripts/seo-plugin.ts` calls `icp canister call backend listNews` at build time to write
   sitemap.xml/robots.txt.
