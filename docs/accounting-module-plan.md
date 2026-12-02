@@ -1,4 +1,4 @@
-# Plan: standalone accounting app (Ekonomi), used by Axelkod and Remohusen
+# Plan: standalone accounting app (Bokonomi, an Axelkod product), used by Axelkod and Remohusen
 
 Status: phase A and step D3 done (2026-12-02); B, C, D1–D2 not started. Decided on 2026-12-02:
 
@@ -10,13 +10,13 @@ Status: phase A and step D3 done (2026-12-02); B, C, D1–D2 not started. Decide
 ## Target
 
 ```text
-ekonomi (new repo, one codebase)                       one instance per company
+bokonomi (new repo, one codebase)                       one instance per company
 ├── canisters/backend/accounting   moved from Axelkod, unchanged at first
 ├── canisters/backend/vault        moved from Axelkod, unchanged at first
 └── canisters/frontend/app         the accounting UI + its own shell (II login, layout, nav)
 
-axelkod.se admin  ── "Ekonomi →" link ──▶ ekonomi.axelkod.se    (Axelkod's instance)
-remohusen.se admin ── "Ekonomi →" link ──▶ ekonomi.remohusen.se (Remohusen's instance)
+axelkod.se admin  ── "Bokonomi →" link ──▶ bokonomi.axelkod.se    (Axelkod's instance)
+remohusen.se admin ── "Bokonomi →" link ──▶ bokonomi.remohusen.se (Remohusen's instance)
 ```
 
 - **One company per instance:** each instance has its own `accounting`, `vault` and frontend
@@ -48,44 +48,44 @@ Done 2026-12-02. Every admin method checks `caller` (the `token` parameter is go
 migration `20261202_150000.mo` drops the password and session state. Documents was removed
 first, so it was not converted.
 
-### B. Create `ekonomi` from Axelkod (in a new repo)
+### B. Create `bokonomi` from Axelkod (in a new repo)
 
 | # | Step | Check |
 |---|------|-------|
 | B1 | New repo in the grouped layout. Move `accounting` + `vault` (code, migrations, `deployed/*.most`, 14 mops test files) with no logic changes. | `mops check` + `mops test` for both |
 | B2 | Move the UI (`app/admin/accounting`, `app/routes/admin/accounting`, its `ui/` kit, `pdf/`, `i18n/`) into `canisters/frontend/app`. Routes go under `/`, in library or framework mode as Axelkod uses them today. | typecheck, unit specs |
 | B3 | Own shell: II login, layout, nav, toast, language switch. Replaces the imports from Axelkod's `admin/*` and `components/*`. | `grep` shows no host imports; Playwright |
-| B4 | Branding from settings: name, logo, accent colour. Replace the "Axelkod Ekonomi" strings (`backup.ts`, `sysdoc.ts`, `payroll.ts` AGI program name, `pdf/layout.ts`, `crumbs.tsx`, the bundled logo). The company prefill comes from a setup step instead of `site.getContactInfo()`. | visual light/dark check, axe |
+| B4 | Branding from settings: name, logo, accent colour. Replace the "Axelkod Ekonomi" strings with "Bokonomi" (`backup.ts`, `sysdoc.ts`, `payroll.ts` AGI program name, `pdf/layout.ts`, `crumbs.tsx`, the bundled logo). The company prefill comes from a setup step instead of `site.getContactInfo()`. | visual light/dark check, axe |
 | B5 | Scripts: `scripts/deploy.sh local\|ic` with `FIRST_OWNER`, the instance name and domain; the free-port network start; `docs/local-urls.md`; root `test:*` scripts per RULES.md | local deploy, `npm test` |
 | B6 | Tests moved: mops, unit, API and e2e (local II), with fixtures (XSD, AGI) | full suite green |
 
-### C. Axelkod moves to its `ekonomi` instance
+### C. Axelkod moves to its `bokonomi` instance
 
 This touches live mainnet state, so each step needs explicit approval.
 
 | # | Step | Check |
 |---|------|-------|
-| C1 | Decide how to keep data: **keep the canister IDs** (preferred: move the controller/ID mapping into the ekonomi repo's `.icp/data` and upgrade them with the same Wasm), or back up and restore into new canisters. | dry run on local copies (`backup`/`restore` environments) |
-| C2 | Deploy the ekonomi frontend for Axelkod (`ekonomi.axelkod.se`) against those canisters. II principals change with the new origin, so owners must re-register their roles. Add an owner mapping step or a temporary admin call. | sign-in, roles, books, attachments, PDFs |
-| C3 | Remove the embedded accounting UI and routes from Axelkod's `web`; the admin gets an "Ekonomi →" link. Remove `accounting` + `vault` from Axelkod's `icp.yaml`. | Axelkod `npm test`, deploy |
+| C1 | Decide how to keep data: **keep the canister IDs** (preferred: move the controller/ID mapping into the bokonomi repo's `.icp/data` and upgrade them with the same Wasm), or back up and restore into new canisters. | dry run on local copies (`backup`/`restore` environments) |
+| C2 | Deploy the bokonomi frontend for Axelkod (`bokonomi.axelkod.se`) against those canisters. II principals change with the new origin, so owners must re-register their roles. Add an owner mapping step or a temporary admin call. | sign-in, roles, books, attachments, PDFs |
+| C3 | Remove the embedded accounting UI and routes from Axelkod's `web`; the admin gets an "Bokonomi →" link. Remove `accounting` + `vault` from Axelkod's `icp.yaml`. | Axelkod `npm test`, deploy |
 
 Open risk: **vetKeys-encrypted attachments and personal numbers are derived per canister.**
 If the canister IDs stay the same, the keys still work. New canisters would need re-encryption
 during restore, so check before choosing the C1 path.
 
-### D. Remohusen uses its `ekonomi` instance and retires Documents
+### D. Remohusen uses its `bokonomi` instance and retires Documents
 
 | # | Step | Check |
 |---|------|-------|
-| D1 | Deploy a Remohusen ekonomi instance (`ekonomi.remohusen.se`), set the first owner, and complete the company setup (BAS, VAT, ROT settings). | issue a test invoice and post it |
-| D2 | Admin: an "Ekonomi →" link in the nav and dashboard, with the URL from site settings (empty = hidden). This is the toggle. | vitest |
+| D1 | Deploy a Remohusen bokonomi instance (`bokonomi.remohusen.se`), set the first owner, and complete the company setup (BAS, VAT, ROT settings). | issue a test invoice and post it |
+| D2 | Admin: an "Bokonomi →" link in the nav and dashboard, with the URL from site settings (empty = hidden). This is the toggle. | vitest |
 | D3 | **Done 2026-12-02, ahead of D1.** Retire Documents (backend mixin, lib, types, tests; frontend `admin/documents`, `pdf`, `accountingPreparation`, their tests and the Playwright spec). A migration drops the document state. No mainnet deploy has ever happened, so there are no real issued invoices to archive; check that `.icp/data` is still empty before running it. | `mops check`, stable check, `npm test` |
 | D4 | Docs and rules: README admin table, CLAUDE.md, `.claude/rules/frontend.md` | review |
 
 ## Order and size (rough)
 
 1. A: Remohusen II login, about 2–3 days. It is independent and can run in parallel with B.
-2. B: create ekonomi, about 5–7 days.
+2. B: create bokonomi, about 5–7 days.
 3. D: Remohusen instance and retiring Documents, about 1–2 days. It needs B, and does not
    need C.
 4. C: move Axelkod, about 1–2 days plus the mainnet steps. It needs B and a successful dry run.

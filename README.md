@@ -131,7 +131,7 @@ You can edit these under **Admin → Site settings**:
   icp canister call backend addAdmin '(principal "<principal>")'
   ```
 
-- Accounting and invoicing are not part of this site. They move to the separate Ekonomi app (see `docs/accounting-module-plan.md`).
+- Accounting and invoicing are not part of this site. They move to the separate Bokonomi app (see `docs/accounting-module-plan.md`).
 
 ## Project structure
 
