@@ -5,7 +5,7 @@
 Website and admin panel for Remohusen, a Swedish construction/renovation company.
 Public site (sv/en) plus a lazy-loaded admin CMS: slides, news, about page, images,
 contact messages, editors and admins. Admins sign in with Internet Identity.
-Accounting/invoicing is a separate app (docs/accounting-module-plan.md), not part of this site.
+Accounting/invoicing is the separate Bokonomi app (plan: `docs/accounting-module-plan.md` in the bokonomi repo), not part of this site.
 
 ## Layout: flat (one backend, one frontend)
 
